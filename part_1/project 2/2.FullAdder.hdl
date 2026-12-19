@@ -1,0 +1,31 @@
+/**
+ * Computes the sum of three bits.
+ */
+CHIP FullAdder {
+    IN a, b, c;  // 1-bit inputs
+    OUT sum,     // Right bit of a + b + c
+        carry;   // Left bit of a + b + c
+
+    PARTS:
+
+	/*
+	Not(in=a, out=notA);
+	And(a=b, b=c, out=carry0);
+	Xor(a=b, b=c, out=sum0);
+	Not(in=sum0, out=sum1);
+	And(a=carry0, b=notA, out=carry00);
+	And(a=sum0, b=notA, out=sum00);
+	
+	Or(a=b, b=c, out=carry1);
+	And(a=carry1, b=a, out=carry11);
+	And(a=sum1, b=a, out=sum11);
+
+	Or(a=carry00, b=carry11, out=carry);
+	Or(a=sum00, b=sum11, out=sum);
+	*/
+	
+	HalfAdder(a=a, b=b, sum=s, carry=c1);
+	HalfAdder(a=s, b=c, sum=sum, carry=c2);
+	Or(a=c1, b=c2, out=carry);
+	
+}
