@@ -10,9 +10,17 @@
  * else              out(t+1) = out(t)
  */
 CHIP PC {
-    IN in[16],inc, load, reset;
+    IN in[16], inc, load, reset;
     OUT out[16];
     
     PARTS:
-    //// Replace this comment with your code.
+	Inc16(in=regOut, out=outInc16);
+	Mux16(a=regOut, b=outInc16, sel=inc, out=outInc);
+
+	Mux16(a=outInc, b=in, sel=load, out=outMux);
+
+	Mux16(a=outMux, b[0]=false, b[1]=false, b[2]=false, b[3]=false, b[4]=false, b[5]=false, b[6]=false, b[7]=false, b[8]=false, b[9]=false, b[10]=false, b[11]=false, b[12]=false, b[13]=false, b[14]=false, b[15]=false, sel=reset, out=outRes);	 
+	
+	Register(in=outRes, load=true, out=regOut);
+	And16(a=regOut, b=regOut, out=out);
 }

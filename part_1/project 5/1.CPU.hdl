@@ -1,0 +1,83 @@
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+// File name: projects/5/CPU.hdl
+/**
+ * The Hack Central Processing unit (CPU).
+ * Parses the binary code in the instruction input and executes it according to the
+ * Hack machine language specification. In the case of a C-instruction, computes the
+ * function specified by the instruction. If the instruction specifies to read a memory
+ * value, the inM input is expected to contain this value. If the instruction specifies
+ * to write a value to the memory, sets the outM output to this value, sets the addressM
+ * output to the target address, and asserts the writeM output (when writeM = 0, any
+ * value may appear in outM).
+ * If the reset input is 0, computes the address of the next instruction and sets the
+ * pc output to that value. If the reset input is 1, sets pc to 0.
+ * Note: The outM and writeM outputs are combinational: they are affected by the
+ * instruction's execution during the current cycle. The addressM and pc outputs are
+ * clocked: although they are affected by the instruction's execution, they commit to
+ * their new values only in the next cycle.
+ */
+
+/*
+instruction[15]		opcode	0 = A-instruction, 1 = C-instruction
+instruction[14..13]	unused	Always 11 in C-instructions
+instruction[12]		a	ALU y-input: 0 = A-register, 1 = inM
+instruction[11..6]	c1..c6	ALU control bits: zx, nx, zy, ny, f, no
+instruction[5]		d1	Destination: load A-register
+instruction[4]		d2	Destination: load D-register
+instruction[3]		d3	Destination: write to memory (writeM)
+instruction[2]		j1	Jump if ALU output < 0 (JLT)
+instruction[1]		j2	Jump if ALU output == 0 (JEQ)
+instruction[0]		j3	Jump if ALU output > 0 (JGT)
+*/
+CHIP CPU {
+
+    IN  inM[16],         // M value input  (M = contents of RAM[A])
+        instruction[16], // Instruction for execution
+        reset;           // Signals whether to re-start the current
+                         // program (reset==1) or continue executing
+                         // the current program (reset==0).
+
+    OUT outM[16],        // M value output
+        writeM,          // Write to M? 
+        addressM[15],    // Address in data memory (of M)
+        pc[15];          // address of next instruction
+
+    PARTS:
+
+	// Part 1 (A instruction)
+	Mux16(a=instruction, b=aluOut, sel=instruction[15], out=inA);
+	Not(in=instruction[15], out=notA1);
+	And(a=instruction[15], b=instruction[5], out=notA2);
+	Or(a=notA1, b=notA2, out=loadA);
+	ARegister(in=inA, load=loadA, out=regAout, out[0..14]=addressM);
+
+	// Part 2 (D register load)
+	And(a=instruction[15], b=instruction[4], out=loadD);
+	DRegister(in=aluOut, load=loadD, out=regDout);
+
+	// Part 3 (A/M mux, feed X and Y into ALU)
+	Mux16(a=regAout, b=inM, sel=instruction[12], out=yInput);
+
+	// Part 4 (ALU block)
+	ALU(x=regDout, y=yInput, zx=instruction[11], nx=instruction[10], zy=instruction[9], ny=instruction[8], f=instruction[7], no=instruction[6], out=aluOut, out=outM, zr=zero, ng=negOut);
+	
+	// Part 5 (writeM and jmp)
+	And(a=instruction[15], b=instruction[3], out=writeM);
+
+	Or(a=zero, b=negOut, out=posInt);
+	Not(in=posInt, out=posOut);	
+
+	And(a=negOut, b=instruction[2], out=jlt);
+	And(a=zero, b=instruction[1], out=jeq);
+	And(a=posOut, b=instruction[0], out=jgt);
+
+	Or(a=jlt, b=jeq, out=jint);
+	Or(a=jint, b=jgt, out=jmp);
+	
+	And(a=instruction[15], b=jmp, out=pcLoad);
+	
+	PC(in=regAout, inc=true, load=pcLoad, reset=reset, out[0..14]=pc);
+
+}
